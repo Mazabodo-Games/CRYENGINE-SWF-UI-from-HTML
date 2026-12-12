@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<!--
+  Example: a settings row with a slider and clamped arrows, in the style of the Performance Debug menu.
+  Shows: the slider widget parts (track > fill, thumb, value), a step and a range, arrow buttons that stop at the ends
+  (no wrap), and an exported function the engine calls to set the row from C++ or Lua.
+  Convert: HtmlToSwf convert MenuSliderRow.html     Show in the engine: UIAction.ShowElement("MenuSliderRow", 0)
+-->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; width: 1920px; height: 1080px; font-family: 'Segoe UI', sans-serif; color: #f5f5f5; }
+#Panel { position: absolute; left: 40px; top: 40px; width: 444px; height: 150px; background: #080808; }
+.title { position: absolute; left: 34px; top: 14px; font-size: 14px; color: #bdbdbd; white-space: nowrap; }
+.label { position: absolute; left: 39px; top: 54px; font-size: 14px; white-space: nowrap; }
+/* The slider widget must be position: relative (or absolute) so its thumb can be placed inside it. */
+.slider { position: absolute; left: 160px; top: 68px; width: 180px; height: 16px; }
+.slider .track { position: absolute; left: 0; right: 0; top: 7px; height: 3px; background: #555555; }
+.slider .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 30%; background: #e0e0e0; }
+.slider .thumb { position: absolute; left: 30%; top: 1px; width: 8px; height: 13px; margin-left: -4px; background: #f5f5f5; }
+.value { position: absolute; left: 49px; top: 71px; font-size: 13px; color: #bdbdbd; white-space: nowrap; }
+.arrow { position: absolute; top: 58px; width: 24px; height: 26px; border: 1px solid #6a6a6a; background: #1c1c1c;
+         font-size: 15px; text-align: center; line-height: 22px; }
+.arrow:hover { background: #353535; }
+.hint { position: absolute; left: 34px; top: 116px; font-size: 12.5px; color: #bdbdbd; white-space: nowrap; }
+</style></head>
+<body data-swf-stage="1920x1080" data-swf-name="MenuSliderRow" data-swf-events="OnRowChanged">
+<div id="Panel">
+  <span class="title">Slider row: 0 to 5, step 0.25, arrows stop at the ends</span>
+  <span class="label">Radius (m)</span>
+  <div data-widget="slider" id="Radius" class="slider" data-min="0" data-max="5" data-step="0.25" data-value="1.5" data-decimals="2">
+    <div data-part="track" class="track"><div data-part="fill" class="fill"></div></div>
+    <div data-part="thumb" class="thumb"></div>
+  </div>
+  <span data-bind="RadiusText" class="value">1.50</span>
+  <div data-widget="button" id="Less" class="arrow" style="left: 356px">&lsaquo;</div>
+  <div data-widget="button" id="More" class="arrow" style="left: 382px">&rsaquo;</div>
+  <span class="hint">Drag the slider or click the arrows</span>
+</div>
+<script type="text/x-swf">
+  // One value owned by the script. Every change goes through Apply, which clamps to the range, snaps to the step and
+  // updates the slider, the number and the engine (OnRowChanged), so the three never disagree.
+  var low = 0;
+  var high = 5;
+  var step = 0.25;
+  var current = 1.5;
+
+  function Apply(value, notify)
+  {
+    value = Math.max(low, Math.min(high, Math.round(value / step) * step));
+    current = value;
+    SetValue("Radius", value);
+    SetText("RadiusText", String(Math.round(value * 100) / 100));
+    if (notify) flash.external.ExternalInterface.call("OnRowChanged", "Radius", value);
+  }
+
+  // Called by the engine: UIAction.CallFunction("MenuSliderRow", 0, "SetRow", 2.5)
+  export function SetRow(value)
+  {
+    Apply(Number(value), false);
+  }
+
+  // The arrows add or remove one step. At the ends nothing changes: no wrap from 5 back to 0.
+  var engineEmit = UiKit_Emit;
+  UiKit_Emit = function(w, value)
+  {
+    engineEmit(w, value);
+    if (w.id == "Less") Apply(current - step, true);
+    else if (w.id == "More") Apply(current + step, true);
+    else if (w.id == "Radius") Apply(Number(value), true);
+  };
+  Apply(current, false);
+</script>
+</body></html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<!--
+  Example: a parent switch with indented child rows, in the style of the Performance Debug menu.
+  Shows: clamped option rows (a cycler without data-wrap stops at its first and last option), child rows indented with
+  one thin guide line per level and one palette, a bold parent, hidden rows versus a disabled row, and a focus highlight.
+  Convert: HtmlToSwf convert MenuOptionRows.html     Show in the engine: UIAction.ShowElement("MenuOptionRows", 0)
+-->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; width: 1920px; height: 1080px; font-family: 'Segoe UI', sans-serif; color: #f5f5f5; }
+#Panel { position: absolute; left: 40px; top: 40px; width: 444px; height: 300px; background: #080808; }
+.section { position: absolute; left: 29px; width: 379px; height: 21px; background: #222222; border-left: 3px solid #959595; }
+.section span { position: absolute; left: 7px; top: 1px; font-size: 14px; color: #d6d6d6; white-space: nowrap; }
+.row { position: absolute; left: 29px; width: 379px; height: 38px; }
+.highlight { position: absolute; left: 0; top: -1px; width: 379px; height: 35px; background: #353535; }
+.label { position: absolute; left: 10px; top: -1px; font-size: 14px; white-space: nowrap; }
+.bold { font-weight: 600; }
+.guide { position: absolute; top: -2px; width: 2px; height: 38px; background: #6a6a6a; }
+/* A cycler without data-wrap clamps: prev does nothing on the first option, next does nothing on the last. */
+.cycler { position: absolute; left: 230px; top: 4px; width: 149px; height: 28px; }
+.cycler .v { position: absolute; left: 0; top: 13px; font-size: 13px; color: #bdbdbd; white-space: nowrap; }
+.cycler .arrow { position: absolute; top: 1px; width: 24px; height: 26px; border: 1px solid #6a6a6a; background: #1c1c1c;
+                 font-size: 15px; text-align: center; line-height: 22px; }
+.child .label { font-size: 13px; }
+.child .cycler .arrow { top: 3px; width: 21px; height: 22px; line-height: 19px; font-size: 13px; }
+</style></head>
+<body data-swf-stage="1920x1080" data-swf-name="MenuOptionRows">
+<div id="Panel">
+  <div class="section" style="top: 18px"><span>Ambient occlusion</span></div>
+
+  <div class="row" style="top: 45px">
+    <div id="Focus" class="highlight"></div>
+    <span class="label bold">Ray traced AO</span>
+    <div data-widget="cycler" id="Rays" class="cycler" data-options="Off|On" data-value="On">
+      <span data-part="value" class="v" style="left: -220px; top: 16px">On</span>
+      <div data-part="prev" class="arrow" style="left: 97px">&lsaquo;</div>
+      <div data-part="next" class="arrow" style="left: 123px">&rsaquo;</div>
+    </div>
+  </div>
+
+  <!-- Level 1 children: indented 22 px, smaller text and arrows, one guide line. Hidden (not dimmed) while the parent is Off. -->
+  <div id="RaysChildren">
+    <div class="row child" style="top: 83px">
+      <div class="guide" style="left: 16px"></div>
+      <span class="label" style="left: 32px">Quality</span>
+      <div data-widget="cycler" id="Quality" class="cycler" data-options="Quarter|Half|Full" data-value="Half">
+        <span data-part="value" class="v" style="left: -198px; top: 16px">Half</span>
+        <div data-part="prev" class="arrow" style="left: 103px">&lsaquo;</div>
+        <div data-part="next" class="arrow" style="left: 126px">&rsaquo;</div>
+      </div>
+    </div>
+    <div class="row child" style="top: 121px">
+      <div class="guide" style="left: 16px"></div>
+      <span class="label" style="left: 32px">Rays per pixel</span>
+      <div data-widget="cycler" id="RaysPerPixel" class="cycler" data-options="1|2|3|4" data-value="1">
+        <span data-part="value" class="v" style="left: -198px; top: 16px">1</span>
+        <div data-part="prev" class="arrow" style="left: 103px">&lsaquo;</div>
+        <div data-part="next" class="arrow" style="left: 126px">&rsaquo;</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- A disabled row stays visible at 40 % and ignores input: use it only when the user must see that the option exists. -->
+  <div class="row" style="top: 167px">
+    <span class="label">Debug buffer (needs DX12)</span>
+    <div data-widget="cycler" id="Debug" class="cycler" data-options="Final|Raw|Normals" data-value="Final">
+      <span data-part="value" class="v" style="left: -220px; top: 16px">Final</span>
+      <div data-part="prev" class="arrow" style="left: 97px">&lsaquo;</div>
+      <div data-part="next" class="arrow" style="left: 123px">&rsaquo;</div>
+    </div>
+  </div>
+  <span style="position: absolute; left: 34px; top: 230px; font-size: 12.5px; color: #bdbdbd; white-space: nowrap">Arrows stop at the first and the last option.</span>
+  <span style="position: absolute; left: 34px; top: 248px; font-size: 12.5px; color: #bdbdbd; white-space: nowrap">Ray traced AO Off hides its children.</span>
+</div>
+<script type="text/x-swf">
+  // The parent's value decides whether its children exist on screen. Hidden rows are removed, not greyed: a greyed row
+  // that does nothing invites clicks. SetEnabled is for the rare row that must stay visible but cannot change now.
+  function ShowChildren(on)
+  {
+    UiKit_Clip("Panel.RaysChildren")._visible = on;
+  }
+
+  // Called by the engine: UIAction.CallFunction("MenuOptionRows", 0, "SetRays", "Off")
+  export function SetRays(value)
+  {
+    SetValue("Rays", value);
+    ShowChildren(value == "On");
+  }
+
+  var engineEmit = UiKit_Emit;
+  UiKit_Emit = function(w, value)
+  {
+    engineEmit(w, value);
+    if (w.id == "Rays") ShowChildren(value == "On");
+  };
+  SetEnabled("Debug", false);
+  ShowChildren(true);
+</script>
+</body></html>

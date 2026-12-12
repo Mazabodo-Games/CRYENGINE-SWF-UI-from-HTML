@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!--
+  Example: open and close a panel with a short fade and slide, timed with getTimer() so the speed does not depend on
+  the frame rate. Opening decelerates into place (ease-out cubic); closing accelerates away (ease-in cubic). Calling
+  Open or Close in the middle of a transition continues from the current position.
+  Convert: HtmlToSwf convert MenuFadeTransition.html
+  Show in the engine: UIAction.ShowElement("MenuFadeTransition", 0), then CallFunction "Open" / "Close".
+-->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; width: 1920px; height: 1080px; font-family: 'Segoe UI', sans-serif; color: #f5f5f5; }
+/* A script moves this clip with _x, so its origin must be its top left corner: an element's clip origin is its
+   transform-origin, which is the centre by default. */
+#Panel { position: absolute; left: 40px; top: 40px; width: 444px; height: 160px; background: #080808; transform-origin: 0 0; }
+.title { position: absolute; left: 34px; top: 18px; font-size: 22px; white-space: nowrap; }
+.text { position: absolute; left: 34px; font-size: 13px; color: #bdbdbd; white-space: nowrap; }
+.button { position: absolute; top: 110px; width: 120px; height: 28px; border: 1px solid #6a6a6a; background: #1c1c1c;
+          font-size: 13px; text-align: center; line-height: 26px; }
+.button:hover { background: #353535; }
+#Opener { position: absolute; left: 40px; top: 220px; width: 160px; height: 28px; border: 1px solid #6a6a6a; background: #1c1c1c;
+          font-size: 13px; text-align: center; line-height: 26px; }
+</style></head>
+<body data-swf-stage="1920x1080" data-swf-name="MenuFadeTransition" data-swf-fps="60">
+<div id="Panel">
+  <span class="title">Fade and slide</span>
+  <span class="text" style="top: 58px">200 ms, 24 px from the left, both ways.</span>
+  <span class="text" style="top: 76px">The clip stays loaded while it fades out.</span>
+  <div data-widget="button" id="CloseButton" class="button" style="left: 34px">Close</div>
+</div>
+<div data-widget="button" id="Opener">Open the panel</div>
+<script type="text/x-swf">
+  var duration = 200;  // milliseconds for a full transition
+  var slide = 24;      // pixels the panel moves while it fades
+  var from = 0;        // shown fraction when the transition started (0 hidden, 1 shown)
+  var target = 1;
+  var start = getTimer();
+
+  // The shown fraction now. A reversed transition takes only the part of the time that is left.
+  function Shown()
+  {
+    var distance = Math.abs(target - from);
+    if (distance <= 0) return target;
+    var t = Math.min(1, (getTimer() - start) / (duration * distance));
+    var eased = target > from ? 1 - Math.pow(1 - t, 3) : t * t * t;
+    return from + (target - from) * eased;
+  }
+
+  function StartTransition(to)
+  {
+    from = Shown();
+    target = to;
+    start = getTimer();
+    UiKit_Clip("Panel")._visible = true;
+  }
+
+  export function Open() { StartTransition(1); }
+  export function Close() { StartTransition(0); }
+
+  // The runtime calls UiKit_Tick every frame; wrapping it adds our animation without a second enterFrame handler.
+  var runtimeTick = UiKit_Tick;
+  UiKit_Tick = function()
+  {
+    runtimeTick();
+    var shown = Shown();
+    var panel = UiKit_Clip("Panel");
+    panel._alpha = shown * 100;
+    panel._x = 40 + (shown - 1) * slide;
+    // Fully faded out: hide the clip so it stops taking mouse input.
+    if (shown <= 0 && target == 0) panel._visible = false;
+  };
+
+  var engineEmit = UiKit_Emit;
+  UiKit_Emit = function(w, value)
+  {
+    engineEmit(w, value);
+    if (w.id == "CloseButton") Close();
+    else if (w.id == "Opener") Open();
+  };
+</script>
+</body></html>

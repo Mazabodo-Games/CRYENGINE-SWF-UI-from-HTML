@@ -1,0 +1,5 @@
+<RCC>
+	<qresource prefix="/Runtime">
+		<file alias="UiKit.js">../Runtime/UiKit.js</file>
+	</qresource>
+</RCC>

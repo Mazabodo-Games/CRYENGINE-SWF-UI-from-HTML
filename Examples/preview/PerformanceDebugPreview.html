@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Performance Debug - interaction preview</title>
+<style>
+/* Interactive preview of the Performance Debug menu, drawn at 1.25x the panel's own units so it is easy to read.
+   Same sizes as the installed SWF: rows 38, sections 27, buttons 21 x 17, chevrons as vector shapes, slider 160..359. */
+:root { --u: 1.25px; }
+body { margin: 0; background: linear-gradient(#7d93a8, #b9c3c6 60%, #6a6f5c); height: 100vh; font-family: 'Segoe UI', sans-serif; color: #f5f5f5; overflow: hidden; user-select: none; }
+/* No focus outline anywhere: a click must not draw a ring around a row or a button. */
+*:focus { outline: none; }
+* { -webkit-tap-highlight-color: transparent; }
+#panel { position: absolute; left: 0; top: 0; width: calc(444 * var(--u)); height: calc(946 * var(--u)); transform-origin: 0 0; }
+#bg { position: absolute; left: calc(18 * var(--u)); top: calc(18 * var(--u)); width: calc(408 * var(--u)); height: calc(910 * var(--u)); background: #080808; }
+.t { position: absolute; white-space: nowrap; }
+#list { position: absolute; left: 0; top: calc(112 * var(--u)); width: calc(444 * var(--u)); height: calc(743 * var(--u)); overflow: hidden; }
+#content { position: absolute; left: 0; top: 0; width: 100%; }
+.sec { position: absolute; left: calc(29 * var(--u)); width: calc(379 * var(--u)); height: calc(21 * var(--u)); background: #222; cursor: pointer; transition: background 60ms; }
+.sec::before { content: ""; position: absolute; left: 0; top: 0; width: calc(3 * var(--u)); height: 100%; background: #959595; transition: background 60ms; }
+.sec span { position: absolute; left: calc(10 * var(--u)); top: calc(1 * var(--u)); font-size: calc(14 * var(--u)); color: #d6d6d6; }
+.sec:hover { background: #2c2c2c; }
+.sec:hover::before { background: #dcdcdc; }
+.row { position: absolute; left: 0; width: 100%; height: calc(38 * var(--u)); }
+.hl { position: absolute; top: calc(-1 * var(--u)); height: calc(35 * var(--u)); background: #353535; display: none; }
+.row.focus .hl { display: block; }
+.lab { position: absolute; top: calc(-1 * var(--u)); font-size: calc(14 * var(--u)); }
+.bold { font-weight: 600; }
+.val { position: absolute; top: calc(16 * var(--u)); font-size: calc(13 * var(--u)); color: #bdbdbd; }
+.row.focus .val { color: #f5f5f5; }
+.guide { position: absolute; top: calc(-2 * var(--u)); width: calc(2 * var(--u)); height: calc(38 * var(--u)); background: #6a6a6a; }
+.track { position: absolute; left: calc(160 * var(--u)); top: calc(25 * var(--u)); width: calc(199 * var(--u)); height: calc(3 * var(--u)); background: #555; cursor: pointer; }
+.fill { position: absolute; left: 0; top: 0; height: 100%; background: #e0e0e0; }
+.thumb { position: absolute; top: calc(-5 * var(--u)); width: calc(8 * var(--u)); height: calc(13 * var(--u)); margin-left: calc(-4 * var(--u)); background: #f5f5f5; }
+.btn { position: absolute; top: calc(9.5 * var(--u)); width: calc(19 * var(--u)); height: calc(15 * var(--u)); border: calc(1 * var(--u)) solid #6a6a6a; background: #1c1c1c; cursor: pointer;
+       transition: transform 80ms ease-out, background 80ms; transform-origin: 50% 50%; }
+.btn:hover { background: #2a2a2a; }
+.btn.press { transform: scale(0.985); background: #333; }
+.btn i { position: absolute; left: calc(8.1 * var(--u)); top: calc(3.3 * var(--u)); width: calc(6.5 * var(--u)); height: calc(6.5 * var(--u));
+         border-left: calc(1.9 * var(--u)) solid #f5f5f5; border-bottom: calc(1.9 * var(--u)) solid #f5f5f5; transform: rotate(45deg); }
+.btn.next i { left: calc(2.5 * var(--u)); transform: rotate(-135deg); }
+#help { position: fixed; right: 16px; bottom: 16px; width: 360px; background: rgba(0,0,0,.75); color: #ddd; font-size: 13px; padding: 12px 14px; line-height: 1.5; }
+#help b { color: #fff; }
+</style></head>
+<body>
+<div id="panel">
+  <div id="bg"></div>
+  <span class="t" style="left:calc(34*var(--u));top:calc(29*var(--u));font-size:calc(22*var(--u))">Performance Debug</span>
+  <span class="t" style="left:calc(34*var(--u));top:calc(58*var(--u));font-size:calc(14*var(--u));color:#bdbdbd">DX12 | 9.9 ms / 101 FPS</span>
+  <span class="t" style="left:calc(34*var(--u));top:calc(76*var(--u));font-size:calc(13*var(--u));color:#bdbdbd">1920 x 1080 render / 1920 x 1080 output</span>
+  <div style="position:absolute;left:calc(34*var(--u));top:calc(98*var(--u));width:calc(376*var(--u));height:calc(1*var(--u));background:#545454"></div>
+  <div id="list"><div id="content"></div></div>
+  <div style="position:absolute;left:calc(413*var(--u));top:calc(112*var(--u));width:calc(8*var(--u));height:calc(743*var(--u));background:#232323"></div>
+  <div id="thumb" style="position:absolute;left:calc(413*var(--u));width:calc(8*var(--u));background:#949494"></div>
+  <span class="t" style="left:calc(34*var(--u));top:calc(870*var(--u));font-size:calc(12.5*var(--u));color:#bdbdbd">Wheel / Up / Down Select   Left / Right Adjust</span>
+  <span class="t" style="left:calc(34*var(--u));top:calc(888*var(--u));font-size:calc(12.5*var(--u));color:#bdbdbd">Enter Restore   I / Esc Close</span>
+</div>
+<div id="help">
+  <b>Preview of the next interactions</b><br>
+  Hover a <b>category</b>: the band and its side bar get lighter, so you can see it is clickable. Click it: the list glides it to the top.<br>
+  Click an <b>arrow</b>: it shrinks to 98.5% for 80 ms and flashes slightly lighter. At the end of a range it still animates but the value stays.<br>
+  Hover a <b>row</b> to focus it (grey highlight, no outline). Drag the <b>sliders</b>. Keys: Up / Down, Left / Right, wheel, <b>I</b> to close and open.
+</div>
+<script>
+const U = 1.25;
+const sections = [
+  ["Display", [["Overall graphics quality", ["Low","Medium","High","Very High"], 3], ["VSync", ["Off","On"], 0], ["FPS cap", ["Off","30 FPS","60 FPS","120 FPS"], 2], ["Menu size (%)", 75, 150, 5, 100]]],
+  ["Upscaling / anti-aliasing", [["Internal scale", 50, 100, 5, 100, "%"], ["Anti-aliasing", ["Off","FXAA","SMAA 1X","SMAA 2TX","TAA"], 3]]],
+  ["Global illumination", [["GI system", ["Off","SVOGI Basic","SVOGI Advanced"], 1], ["Diffuse amplifier", 0, 4, 0.05, 1], ["Saturation", 0, 1, 0.05, 0.8], ["Propagation booster", 0, 4, 0.1, 1.5], ["Specular from diffuse", ["Off","On"], 0]]],
+  ["Ambient occlusion / SSDO", [["RTAO", ["Off","On"], 1, 0, "parent"], ["Radius (m)", 0, 5, 0.05, 1.35, "", 1], ["Power", 0, 4, 0.1, 1, "", 1], ["Far radius (m)", 0, 250, 1, 0, "", 1],
+    ["Screen-space AO", ["Off","On"], 1, 0, "parent"], ["Method", ["SSDO","GT-SSDO"], 1, 1], ["Radius (m)", 0, 5, 0.05, 1.5, "", 2], ["Combined strength", 0, 1, 0.05, 1, "", 2], ["AO strength", 0, 2, 0.05, 1]]],
+  ["Reflections", [["Reflection method", ["Level: Default / Environment","SSR","RT"], 0], ["Screen-space reflections", ["Off","On"], 0]]],
+  ["Graphics quality details", [["Object detail", ["Low","Medium","High","Very High"], 3], ["Shadows", ["Low","Medium","High","Very High"], 3], ["Textures", ["Low","Medium","High","Very High"], 3]]],
+  ["Session", [["Restore settings changed by this menu", null]]],
+];
+const content = document.getElementById("content"), list = document.getElementById("list"), thumb = document.getElementById("thumb");
+const rows = []; const headers = [];
+let y = 0;
+for (const [title, items] of sections) {
+  const s = document.createElement("div"); s.className = "sec"; s.style.top = y * U + "px"; s.innerHTML = "<span>" + title + "</span>";
+  content.appendChild(s); headers.push({ el: s, top: y }); s.onclick = () => scrollTo(s._top);
+  s._top = y; y += 27;
+  for (const it of items) {
+    const r = { label: it[0], top: y };
+    if (Array.isArray(it[1])) { r.names = it[1]; r.i = it[2]; r.level = typeof it[3] === "number" ? it[3] : 0; r.parent = it[4] === "parent"; }
+    else if (it[1] === null) { r.restore = true; r.level = 0; }
+    else { r.low = it[1]; r.high = it[2]; r.step = it[3]; r.v = it[4]; r.unit = it[5] || ""; r.level = it[6] || 0; }
+    const indent = r.level * 22;
+    const el = document.createElement("div"); el.className = "row"; el.style.top = y * U + "px";
+    let h = `<div class="hl" style="left:${(29 + indent) * U}px;width:${(379 - indent) * U}px"></div>`;
+    if (r.level >= 1) h += `<div class="guide" style="left:${45 * U}px"></div>`;
+    if (r.level >= 2) h += `<div class="guide" style="left:${67 * U}px"></div>`;
+    h += `<span class="lab${r.parent ? " bold" : ""}" style="left:${(39 + indent) * U}px">${r.label}</span><span class="val" style="left:${(49 + indent) * U}px"></span>`;
+    if (r.low !== undefined) h += `<div class="track"><div class="fill"></div><div class="thumb"></div></div>`;
+    if (!r.restore) h += `<div class="btn" style="left:${366 * U}px"><i></i></div><div class="btn next" style="left:${387 * U}px"><i></i></div>`;
+    el.innerHTML = h; content.appendChild(el); r.el = el; rows.push(r); y += 38;
+    el.onmouseenter = () => setFocus(rows.indexOf(r));
+    const b = el.querySelectorAll(".btn");
+    if (b.length) { b[0].onmousedown = () => press(r, b[0], -1); b[1].onmousedown = () => press(r, b[1], 1); }
+    const tr = el.querySelector(".track");
+    if (tr) tr.onmousedown = e => { const move = ev => { const k = Math.min(1, Math.max(0, (ev.clientX - tr.getBoundingClientRect().left) / tr.offsetWidth)); set(r, r.low + Math.round(k * (r.high - r.low) / r.step) * r.step); };
+      move(e); addEventListener("mousemove", move); addEventListener("mouseup", () => removeEventListener("mousemove", move), { once: true }); };
+  }
+}
+const total = y, view = 743;
+function text(r) { if (r.restore) return "Enter to restore"; if (r.names) return r.names[r.i]; return (r.step < 1 ? r.v.toFixed(2) : String(r.v)) + r.unit; }
+function draw(r) { r.el.querySelector(".val").textContent = text(r);
+  if (r.low !== undefined) { const f = (r.v - r.low) / (r.high - r.low); r.el.querySelector(".fill").style.width = f * 199 * U + "px"; r.el.querySelector(".thumb").style.left = f * 199 * U + "px"; } }
+function set(r, v) { if (r.names) r.i = Math.max(0, Math.min(r.names.length - 1, v)); else r.v = Math.max(r.low, Math.min(r.high, +v.toFixed(4))); draw(r); }
+function adjust(r, d) { if (r.restore) return; if (r.names) set(r, r.i + d); else set(r, r.v + d * r.step); }
+function press(r, b, d) { b.classList.add("press"); setTimeout(() => b.classList.remove("press"), 80); adjust(r, d); }
+let focus = 0; function setFocus(i) { rows[focus].el.classList.remove("focus"); focus = i; rows[i].el.classList.add("focus"); }
+rows.forEach(draw); setFocus(0);
+// Scroll: pixel offset, ease-out cubic over 350 ms, same as the plugin.
+let offset = 0, anim = null;
+function apply() { content.style.top = -offset * U + "px"; const k = view / total; thumb.style.top = (112 + offset * k) * U + "px"; thumb.style.height = view * k * U + "px"; }
+function scrollTo(target, ms = 350) { target = Math.max(0, Math.min(total - view + 60, target)); const from = offset, start = performance.now(); cancelAnimationFrame(anim);
+  const step = t => { const p = Math.min(1, (t - start) / ms); offset = from + (target - from) * (1 - Math.pow(1 - p, 3)); apply(); if (p < 1) anim = requestAnimationFrame(step); }; anim = requestAnimationFrame(step); }
+function keepVisible() { const r = rows[focus]; if (r.top < offset) scrollTo(r.top - 27, 150); else if (r.top + 38 > offset + view) scrollTo(r.top + 38 - view, 150); }
+list.onwheel = e => { e.preventDefault(); setFocus(Math.max(0, Math.min(rows.length - 1, focus + Math.sign(e.deltaY)))); keepVisible(); };
+// Open/close: 200 ms fade with a 24 unit slide; opening eases out, closing eases in; reversing continues from where it is.
+const panel = document.getElementById("panel"); let shown = 1, from = 1, target = 1, t0 = 0;
+function fade(t) { const d = Math.abs(target - from); const p = d ? Math.min(1, (t - t0) / (200 * d)) : 1; const e = target > from ? 1 - Math.pow(1 - p, 3) : p * p * p;
+  shown = from + (target - from) * e; panel.style.opacity = shown; panel.style.transform = `translateX(${(shown - 1) * 24 * U}px)`; if (p < 1) requestAnimationFrame(fade); }
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (k === "i" || k === "escape") { if (k === "escape" && target === 0) return; from = shown; target = target ? 0 : 1; t0 = performance.now(); requestAnimationFrame(fade); return; }
+  if (k === "arrowup") { setFocus(Math.max(0, focus - 1)); keepVisible(); }
+  if (k === "arrowdown") { setFocus(Math.min(rows.length - 1, focus + 1)); keepVisible(); }
+  if (k === "arrowleft" || k === "arrowright") { const b = rows[focus].el.querySelectorAll(".btn"); if (b.length) press(rows[focus], b[k === "arrowleft" ? 0 : 1], k === "arrowleft" ? -1 : 1); }
+  e.preventDefault();
+});
+apply();
+</script>
+</body></html>

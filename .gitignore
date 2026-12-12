@@ -1,0 +1,5 @@
+Bin/
+build/
+out/
+.vs/
+*.user
